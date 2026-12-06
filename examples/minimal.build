@@ -1,0 +1,34 @@
+# Minimal QNX 8.0 boot image buildfile for QEMU (aarch64le).
+#
+# Build it with the QNX SDP 8.0 (QNX Everywhere):
+#   mkifs minimal.build minimal.ifs
+# Then inspect it with this tool:
+#   ifs-lens validate minimal.ifs
+#   ifs-lens list minimal.ifs
+#
+# The paths below assume the standard SDP layout; adjust the -r root
+# or the search paths for your BSP.
+
+[image=0x80000]
+[virtual=aarch64le,elf +compress] .boot = {
+    startup-bcm2711 -v
+    PATH=/proc/boot:/bin:/usr/bin:/sbin:/usr/sbin procnto-smp-instr -v
+}
+
+[+script] .script = {
+    display_msg "QNX 8.0 minimal image"
+    devc-ser8250 -e -F -S -b 115200 -c 50000000 0xfe201000,32
+    waitfor /dev/ser1
+    reopen /dev/ser1
+    display_msg "Serial console ready"
+    sh
+}
+
+[type=link] dev/console=/dev/ser1
+[type=link] usr/lib/ldqnx-64.so.2=/proc/boot/ldqnx-64.so.2
+
+[uid=0 gid=0 perms=0755] proc/boot/devc-ser8250
+proc/boot/libc.so.6
+proc/boot/ldqnx-64.so.2
+proc/boot/esh
+proc/boot/ls

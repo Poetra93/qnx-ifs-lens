@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qnx-ifs-lens"
+version = "0.1.0"
+description = "Inspect and validate QNX 8.0 system images (IFS) and mkifs buildfiles"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Poetra93" }]
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+ifs-lens = "ifs_lens.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Poetra93/qnx-ifs-lens"
+Repository = "https://github.com/Poetra93/qnx-ifs-lens"
+
+[tool.setuptools.packages.find]
+include = ["ifs_lens*"]
