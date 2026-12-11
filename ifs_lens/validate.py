@@ -68,7 +68,7 @@ def validate_image(image: Image) -> list[Finding]:
         startup = image.startup
         findings.append(Finding(
             "V-INFO-STARTUP", "info",
-            f"startup header at 0x{startup.offset:x}: machine {startup.machine}, "
+            f"startup header at 0x{startup.offset:x}: machine {startup.machine} ({startup.machine_name}), "
             f"image_paddr 0x{startup.image_paddr:08x}, "
             f"ram_paddr 0x{startup.ram_paddr:08x}, "
             f"compression {startup.compression}, "
@@ -380,7 +380,7 @@ def validate_bytes(data: bytes, lenient_startup: bool = False) -> list[Finding]:
     """Validate raw image bytes, tolerating unparseable inputs.
 
     A file that is not a QNX image at all yields one error finding.
-    An LZO/UCL-compressed image yields the startup-header findings plus
+    A UCL-compressed image yields the startup-header findings plus
     a warning that the filesystem itself could not be inspected.
     """
     try:
@@ -396,7 +396,7 @@ def validate_bytes(data: bytes, lenient_startup: bool = False) -> list[Finding]:
             offset, startup = found
             findings.append(Finding(
                 "V-INFO-STARTUP", "info",
-                f"startup header at 0x{offset:x}: machine {startup.machine}, "
+                f"startup header at 0x{offset:x}: machine {startup.machine} ({startup.machine_name}), "
                 f"compression {startup.compression}, stored "
                 f"{startup.stored_size} bytes",
             ))

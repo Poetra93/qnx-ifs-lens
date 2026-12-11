@@ -15,7 +15,8 @@ the independently written ``qnx-ifs`` format reference):
                               (0x00 none, 0x04 zlib, 0x08 LZO1X, 0x0c UCL)
     7       1     flags2     (must be 0)
     8       2     header_size (normally 256, at least 64)
-    10      2     machine    (target machine type, signed)
+    10      2     machine    (target machine type, from sys/elf.h;
+                              QNX docs: "Machine type, from sys/elf.h")
     12      4     startup_vaddr
     16      4     paddr_bias
     20      4     image_paddr
@@ -59,6 +60,35 @@ COMPRESS_ZLIB = 0x04
 COMPRESS_LZO = 0x08
 COMPRESS_UCL = 0x0C
 
+# Machine types are ELF e_machine values (the QNX startup-header docs
+# define the field as "Machine type, from sys/elf.h"). Only the
+# architectures QNX has targeted are named; anything else is reported
+# as unknown rather than guessed.
+MACHINE_NAMES = {
+    0: "none",
+    3: "x86",
+    8: "mips",
+    10: "mips-rs3-le",
+    20: "powerpc",
+    21: "powerpc64",
+    40: "arm",
+    42: "superh",
+    50: "ia-64",
+    62: "x86_64",
+    75: "vax",
+    87: "v850",
+    88: "arc",
+    165: "arc-a5",
+    183: "aarch64",
+    243: "risc-v",
+}
+
+
+def machine_name(machine: int) -> str:
+    """Decode a startup-header machine value to a CPU name."""
+    return MACHINE_NAMES.get(machine, "unknown")
+
+
 COMPRESSION_NAMES = {
     COMPRESS_NONE: "none",
     COMPRESS_ZLIB: "zlib",
@@ -89,6 +119,10 @@ class StartupHeader:
     compression_code: int
     flags1: int
     flags2: int
+
+    @property
+    def machine_name(self) -> str:
+        return machine_name(self.machine)
 
     @property
     def endian(self) -> str:

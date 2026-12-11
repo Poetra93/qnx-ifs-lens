@@ -103,7 +103,7 @@ def cmd_info(args) -> int:
     if image.bootable:
         startup = image.startup
         print(f"startup:     offset 0x{startup.offset:x}, "
-              f"machine {startup.machine}, header {startup.header_size} bytes")
+              f"machine {startup.machine} ({startup.machine_name}), header {startup.header_size} bytes")
         print(f"addresses:   image_paddr 0x{startup.image_paddr:08x}, "
               f"ram_paddr 0x{startup.ram_paddr:08x}, "
               f"paddr_bias 0x{startup.paddr_bias:08x}")

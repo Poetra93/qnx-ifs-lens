@@ -5,7 +5,11 @@ import unittest
 
 from fixtures import build_bootable, EntrySpec
 from ifs_lens.errors import BadStartupHeaderError, UnknownCompressionError
-from ifs_lens.startup import find_startup_header, parse_startup_header
+from ifs_lens.startup import (
+    find_startup_header,
+    machine_name,
+    parse_startup_header,
+)
 
 
 def _good_entries():
@@ -87,3 +91,24 @@ class TestParseStartupHeader(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestMachineName(unittest.TestCase):
+    def test_known_machines(self):
+        # ELF e_machine values, per the QNX startup-header docs
+        # ("Machine type, from sys/elf.h").
+        self.assertEqual(machine_name(0), "none")
+        self.assertEqual(machine_name(3), "x86")
+        self.assertEqual(machine_name(40), "arm")
+        self.assertEqual(machine_name(62), "x86_64")
+        self.assertEqual(machine_name(183), "aarch64")
+
+    def test_unknown_machine(self):
+        self.assertEqual(machine_name(9999), "unknown")
+        self.assertEqual(machine_name(-1), "unknown")
+
+    def test_header_machine_name_property(self):
+        image = build_bootable(_good_entries(), machine=183)
+        _, header = find_startup_header(image)
+        self.assertEqual(header.machine, 183)
+        self.assertEqual(header.machine_name, "aarch64")

@@ -57,9 +57,10 @@ order. The same rule covers the startup section, over
 **Compressed filesystem regions**: the region ``[startup_size,
 stored_size)`` of a bootable image holds either one zlib/gzip stream,
 or a chain of ``[len: u16 BE][block]`` chunks ended by a zero length
-(LZO1X or UCL NRV2B, 64 KiB max per block). This module decodes
-zlib/gzip with the Python standard library; LZO/UCL regions are
-detected and reported but need the reference decoders.
+(LZO1X or UCL NRV2B, 64 KiB max decompressed per block). zlib/gzip
+decode via the standard library and LZO1X via the bundled pure-Python
+decoder (:mod:`ifs_lens.lzo1x`); UCL NRV2B regions are detected and
+reported but not decoded.
 """
 
 from __future__ import annotations
@@ -69,6 +70,7 @@ import struct
 import zlib
 from dataclasses import dataclass, field
 
+from .lzo1x import decompress_lzo1x
 from .errors import (
     BadDirentError,
     BadImageHeaderError,
@@ -433,10 +435,12 @@ def decompress_region(region: bytes, compression: str, limits_max=None):
     """Decompress a filesystem region.
 
     ``compression`` is one of ``"none"`` (returned as-is), ``"zlib"``
-    (one zlib or gzip stream, via the standard library), ``"lzo1x"`` or
-    ``"ucl-nrv2b"`` (detected; decoding them needs the reference
-    decoders, so an :class:`UnsupportedCompressionError` is raised with
-    the region still available for structural reporting).
+    (one zlib or gzip stream, via the standard library), ``"lzo1x"``
+    (a chain of ``[len: u16 BE][block]`` chunks ended by a zero
+    length, each block decompressing to at most 64 KiB), or
+    ``"ucl-nrv2b"`` (detected; not decoded, so an
+    :class:`UnsupportedCompressionError` is raised with the region
+    still available for structural reporting).
     """
     max_out = limits_max or MAX_DECOMPRESSED
     if compression == "none":
@@ -454,9 +458,37 @@ def decompress_region(region: bytes, compression: str, limits_max=None):
                 f"decompressed size {len(out)} exceeds limit {max_out}"
             )
         return out
-    if compression in ("lzo1x", "ucl-nrv2b"):
+    if compression == "lzo1x":
+        out = bytearray()
+        pos = 0
+        while True:
+            if pos + 2 > len(region):
+                raise DecompressError(
+                    "LZO1X chunk chain ends without a zero-length "
+                    "terminator")
+            (chunk_len,) = struct.unpack_from(">H", region, pos)
+            pos += 2
+            if chunk_len == 0:
+                break
+            if pos + chunk_len > len(region):
+                raise DecompressError(
+                    f"LZO1X chunk of {chunk_len} bytes overruns the "
+                    f"filesystem region ({len(region) - pos} left)")
+            block = decompress_lzo1x(
+                region[pos:pos + chunk_len], BLOCK_MAX_OUTPUT)
+            pos += chunk_len
+            out.extend(block)
+            if len(out) > max_out:
+                raise DecompressError(
+                    f"decompressed size exceeds limit {max_out}")
+        if pos != len(region):
+            raise DecompressError(
+                f"{len(region) - pos} trailing bytes after the LZO1X "
+                "chunk-chain terminator")
+        return bytes(out)
+    if compression == "ucl-nrv2b":
         raise UnsupportedCompressionError(
-            f"filesystem region is {compression}-compressed; this build "
-            "decodes zlib/gzip only (LZO/UCL need the reference decoders)"
+            "filesystem region is ucl-nrv2b-compressed; this build "
+            "decodes zlib/gzip and LZO1X only"
         )
     raise DecompressError(f"unknown compression {compression!r}")

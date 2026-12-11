@@ -62,7 +62,7 @@ ifs-lens check-buildfile rpi4.build
 ```sh
 $ ifs-lens validate examples/sample.ifs
 INFO [V-INFO-LAYOUT]: bootable image, little-endian, mountpoint '/', 11 entries, image size 10836 bytes (10.6 KiB)
-INFO [V-INFO-STARTUP]: startup header at 0x0: machine 0, image_paddr 0x00080000, ram_paddr 0x00080000, compression none, stored 11100 bytes, uncompressed filesystem 10836 bytes
+INFO [V-INFO-STARTUP]: startup header at 0x0: machine 0 (none), image_paddr 0x00080000, ram_paddr 0x00080000, compression none, stored 11100 bytes, uncompressed filesystem 10836 bytes
 INFO [V-INFO-CHECKSUM]: image trailer checksum OK (0x7a837eb8)
 
 0 error(s), 0 warning(s), 3 info
@@ -74,7 +74,7 @@ board:
 ```sh
 $ ifs-lens validate broken.ifs
 INFO [V-INFO-LAYOUT]: bootable image, little-endian, mountpoint '/', 4 entries, image size 7060 bytes (6.9 KiB)
-INFO [V-INFO-STARTUP]: startup header at 0x0: machine 0, image_paddr 0x00080000, ram_paddr 0x00080000, compression none, stored 7324 bytes, uncompressed filesystem 7060 bytes
+INFO [V-INFO-STARTUP]: startup header at 0x0: machine 0 (none), image_paddr 0x00080000, ram_paddr 0x00080000, compression none, stored 7324 bytes, uncompressed filesystem 7060 bytes
 INFO [V-INFO-CHECKSUM]: image trailer checksum OK (0x56d38306)
 WARNING [V-MISSING-LIBC]: no libc.so found, but the image has executable files; dynamically linked programs need the C library (best-effort)
 ERROR [V-BROKEN-SYMLINK] usr/lib/ldqnx-64.so.2: symlink target '/proc/boot/ldqnx-64.so.2' does not exist in the image
@@ -104,7 +104,7 @@ ERROR [V-BROKEN-SYMLINK] usr/lib/ldqnx-64.so.2: symlink target '/proc/boot/ldqnx
 | `V-PERMS-WORLD-WRITABLE` | warning | boot file is world-writable |
 | `V-SIZE-RAM` | warning | uncompressed filesystem larger than reserved RAM |
 | `V-SCRIPT-REF` | warning | boot script references a file not in the image (best-effort) |
-| `V-UNSUPPORTED-COMPRESSION` | warning | LZO/UCL region: structure reported, payload not decoded |
+| `V-UNSUPPORTED-COMPRESSION` | warning | UCL region: structure reported, payload not decoded |
 
 Checks marked *best-effort* reason about bootability from the contents;
 the only authority on whether an image boots is the target itself.
@@ -119,11 +119,13 @@ files, `type=link` targets, and duplicate target paths.
 - Bootable images (boot prefix + startup header + startup program +
   filesystem) and bare `imagefs` filesystems.
 - Little- and big-endian images.
-- Uncompressed and zlib/gzip-compressed filesystem regions.
-- LZO1X and UCL NRV2B regions are **detected** and reported, but their
-  payloads are not decompressed in this build (they need the reference
-  decoders); the startup header and the structure around them are still
-  reported.
+- Uncompressed, zlib/gzip- and LZO1X-compressed filesystem regions
+  (LZO1X via a bundled pure-Python decoder, no dependencies).
+- UCL NRV2B regions are **detected** and reported, but their payloads
+  are not decompressed in this build; the startup header and the
+  structure around them are still reported.
+- The startup header `machine` field is decoded to a CPU name (ELF
+  `e_machine` values, per the QNX docs), e.g. `machine 183 (aarch64)`.
 
 ## QNX 8.0 connection
 
@@ -156,10 +158,10 @@ zlib compression, checksum verification, and every validation rule.
 
 ## Limitations
 
-- LZO/UCL decompression is not implemented yet (tracked in
+- UCL NRV2B decompression is not implemented yet (tracked in
   `docs/design.md`); such images are reported, not decoded.
-- The `machine` field of the startup header is reported as a raw number;
-  decoding it to a CPU name needs `sys/startup.h` from the SDP.
+- LZO1X decoding is verified against synthetic streams and fuzzed for
+  crash-safety, but not yet against a real `mkifs` LZO image.
 - Boot-script reference checking covers explicit `/proc/boot/...` paths
   only; commands resolved through `PATH` are not traced.
 

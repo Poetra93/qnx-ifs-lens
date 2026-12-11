@@ -77,7 +77,7 @@ bytes are fixed fields:
 | 6 | 1 | flags1 | bit `0x02` = big endian; bits `0x1c` = compression |
 | 7 | 1 | flags2 | must be 0 |
 | 8 | 2 | header_size | normally 256, at least 64 |
-| 10 | 2 | machine | target machine type (signed) |
+| 10 | 2 | machine | target machine type, from `sys/elf.h` (ELF `e_machine`: 3=x86, 40=arm, 62=x86_64, 183=aarch64) |
 | 12 | 4 | startup_vaddr | startup program virtual address |
 | 16 | 4 | paddr_bias | bias applied to physical addresses |
 | 20 | 4 | image_paddr | physical address where the image is loaded |

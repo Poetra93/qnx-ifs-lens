@@ -67,8 +67,10 @@ image is:
   directories, symlinks, char/block/fifo/named/socket devices).
 - Verify both trailer checksums (image and startup).
 - Decompress zlib/gzip filesystem regions with the Python standard
-  library; detect LZO/UCL regions and report them honestly instead of
-  crashing.
+  library and LZO1X regions with a bundled pure-Python decoder;
+  detect UCL regions and report them honestly instead of crashing.
+- Decode the startup `machine` field to a CPU name (ELF `e_machine`
+  values, per the QNX startup-header docs).
 - Validation rules (see `ifs_lens/validate.py`): missing kernel, missing
   boot script, dangling `boot_ino`/`script_ino`, broken symlinks,
   duplicate paths/inodes, overlapping file extents, endianness
@@ -150,12 +152,12 @@ Run with `python -m unittest discover -s tests -v`.
 
 ## Open questions / best-effort notes
 
-1. **Startup `machine` values.** The numeric machine type is reported
-   raw. Decoding it to a CPU name needs `sys/startup.h` from the SDP
-   (Dec 7).
-2. **LZO/UCL decompression.** Detected, not decoded. Implementing a
-   pure-Python LZO1X/NRV2B decoder is possible but must be fuzz-tested
-   before it is trusted; otherwise the honest behaviour stays.
+1. **Startup `machine` values.** Decoded as ELF `e_machine` values
+   (QNX docs define the field from `sys/elf.h`); confirm against a
+   real `mkifs` image once the SDP is installed.
+2. **UCL decompression.** Detected, not decoded. LZO1X is decoded by a
+   pure-Python decoder, unit-tested per match type and fuzzed for
+   crash-safety; still to verify against a real `mkifs` LZO image.
 3. **Boot-script reference checking** covers explicit `/proc/boot/...`
    paths only. Commands resolved through `PATH` are not traced.
 4. **File-data placement.** `mkifs` page-aligns some entries (notably

@@ -162,11 +162,21 @@ class TestBootableImage(unittest.TestCase):
         with self.assertRaises(IfsError):
             parse(bytes(bad))
 
-    def test_unsupported_lzo_is_reported_not_crash(self):
-        # Hand-craft a startup header claiming LZO: build a bootable
-        # image, then patch flags1 compression bits to 0x08.
+    def test_lzo_compressed(self):
+        image = parse(build_bootable(_entries(), compression="lzo1x"))
+        self.assertTrue(image.bootable)
+        self.assertEqual(image.compression, "lzo1x")
+        self.assertEqual(len(image.entries), 9)
+        entry = image.find("proc/boot/libc.so.6")
+        self.assertEqual(image.file_bytes(entry), b"LIBC" * 100)
+        stored, computed = image.image_checksum()
+        self.assertEqual(stored, computed)
+
+    def test_unsupported_ucl_is_reported_not_crash(self):
+        # Hand-craft a startup header claiming UCL: build a bootable
+        # image, then patch flags1 compression bits to 0x0c.
         good = bytearray(build_bootable(_entries()))
-        good[6] = 0x08
+        good[6] = 0x0C
         with self.assertRaises(UnsupportedCompressionError):
             parse(bytes(good))
 

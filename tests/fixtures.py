@@ -155,24 +155,51 @@ def build_imagefs(entries, mountpoint="/", big_endian=False,
     return bytes(buf)
 
 
+def _lzo1x_literal_block(data: bytes) -> bytes:
+    """Encode ``data`` (<=64 KiB) as a literal-only LZO1X stream."""
+    if len(data) <= 238:
+        return bytes([17 + len(data)]) + data + b"\x11\x00\x00"
+    # Main-loop literal run: instruction 0, length extension, literals.
+    rest = len(data) - 18
+    ext = bytearray()
+    while rest > 255:
+        ext.append(0)
+        rest -= 255
+    ext.append(rest)
+    return b"\x00" + bytes(ext) + data + b"\x11\x00\x00"
+
+
+def _lzo1x_region(data: bytes) -> bytes:
+    """Frame ``data`` as [u16 BE len][block] chunks + zero terminator."""
+    out = bytearray()
+    for i in range(0, len(data), 65536):
+        block = _lzo1x_literal_block(data[i:i + 65536])
+        out += struct.pack(">H", len(block)) + block
+    out += b"\x00\x00"
+    return bytes(out)
+
+
 def build_bootable(entries, machine=0, image_paddr=0x80000, ram_paddr=0x80000,
                    paddr_bias=0, startup_vaddr=0x80000, ram_size=0x1000000,
                    big_endian=False, compression="none",
                    boot_prefix=b"", startup_program=b"STARTUP",
                    mountpoint="/", boot_ino=(0, 0, 0, 0), script_ino=0):
     """Build a bootable image: [boot prefix] + startup header + startup
-    program + filesystem region (optionally zlib-compressed)."""
+    program + filesystem region (optionally zlib/LZO1X-compressed)."""
     fmt = ">" if big_endian else "<"
     fs = build_imagefs(entries, mountpoint=mountpoint, big_endian=big_endian,
                        boot_ino=boot_ino, script_ino=script_ino)
     if compression == "zlib":
         stored_fs = zlib.compress(fs)
         compress_code = 0x04
+    elif compression == "lzo1x":
+        stored_fs = _lzo1x_region(fs)
+        compress_code = 0x08
     elif compression == "none":
         stored_fs = fs
         compress_code = 0x00
     else:
-        raise ValueError(f"fixture builder supports only none/zlib, got {compression!r}")
+        raise ValueError(f"fixture builder supports only none/zlib/lzo1x, got {compression!r}")
 
     # Startup section: 256-byte header + program, 4-byte aligned, with
     # the trailer checksum in its last word.

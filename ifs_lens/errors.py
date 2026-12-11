@@ -75,11 +75,10 @@ class DecompressError(IfsError):
 class UnsupportedCompressionError(IfsError):
     """The image uses a compression codec this build cannot decode.
 
-    qnx-ifs-lens decodes zlib/gzip regions with the Python standard
-    library. LZO1X and UCL NRV2B regions are *detected* and reported, but
-    their payloads need the reference decoders (or the QNX SDP); the
-    parser reports the image structure around them instead of failing
-    the whole run.
+    qnx-ifs-lens decodes zlib/gzip and LZO1X regions. UCL NRV2B
+    regions are *detected* and reported, but their payloads are not
+    decoded; the parser reports the image structure around them
+    instead of failing the whole run.
     """
 
     code = "E-UNSUPPORTED-COMPRESSION"
